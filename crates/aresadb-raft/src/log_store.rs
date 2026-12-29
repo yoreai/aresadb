@@ -150,7 +150,11 @@ where
         }
     }
 
-    async fn read_vote_inner(&self) -> Result<Option<Vote<C::NodeId>>, StorageError<C::NodeId>> {
+    // Keep the large OpenRaft error out of helper results. Only the trait
+    // boundary requires returning it by value.
+    async fn read_vote_inner(
+        &self,
+    ) -> Result<Option<Vote<C::NodeId>>, Box<StorageError<C::NodeId>>> {
         let bytes = self
             .backend
             .get(&meta_key(META_VOTE))
@@ -170,7 +174,7 @@ where
         &self,
         tag: u8,
         subject: ErrorSubject<C::NodeId>,
-    ) -> Result<Option<LogId<C::NodeId>>, StorageError<C::NodeId>> {
+    ) -> Result<Option<LogId<C::NodeId>>, Box<StorageError<C::NodeId>>> {
         let bytes = self
             .backend
             .get(&meta_key(tag))
@@ -188,7 +192,7 @@ where
 
     async fn last_log_id_on_disk(
         &self,
-    ) -> Result<Option<LogId<C::NodeId>>, StorageError<C::NodeId>> {
+    ) -> Result<Option<LogId<C::NodeId>>, Box<StorageError<C::NodeId>>> {
         let mut stream = self
             .backend
             .scan(log_range::<(Bound<u64>, Bound<u64>)>((
@@ -245,8 +249,9 @@ where
     async fn get_log_state(&mut self) -> Result<LogState<C>, StorageError<C::NodeId>> {
         let last_purged = self
             .read_meta_log_id(META_PURGED, ErrorSubject::Store)
-            .await?;
-        let last_entry = self.last_log_id_on_disk().await?;
+            .await
+            .map_err(|err| *err)?;
+        let last_entry = self.last_log_id_on_disk().await.map_err(|err| *err)?;
         let last = match (last_entry, last_purged) {
             (None, purged) => purged,
             (some @ Some(_), _) => some,
@@ -274,7 +279,7 @@ where
     }
 
     async fn read_vote(&mut self) -> Result<Option<Vote<C::NodeId>>, StorageError<C::NodeId>> {
-        self.read_vote_inner().await
+        self.read_vote_inner().await.map_err(|err| *err)
     }
 
     async fn save_committed(
@@ -294,6 +299,7 @@ where
     ) -> Result<Option<LogId<C::NodeId>>, StorageError<C::NodeId>> {
         self.read_meta_log_id(META_COMMITTED, ErrorSubject::Store)
             .await
+            .map_err(|err| *err)
     }
 
     async fn append<I>(
@@ -356,7 +362,8 @@ where
         // Sanity: openraft never moves the purge pointer backwards.
         if let Some(prev) = self
             .read_meta_log_id(META_PURGED, ErrorSubject::Store)
-            .await?
+            .await
+            .map_err(|err| *err)?
         {
             assert!(
                 prev.index <= log_id.index,

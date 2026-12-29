@@ -207,7 +207,7 @@ impl PdRaftStateMachine {
     /// Wraps both sides in `Arc`s so openraft can hold a shared,
     /// mutation-free handle while admin code keeps a parallel clone
     /// for reads.
-    pub async fn open(inner: Arc<PdStateMachine>) -> Result<Arc<Self>, StorageError<NodeId>> {
+    pub async fn open(inner: Arc<PdStateMachine>) -> Result<Arc<Self>, Box<StorageError<NodeId>>> {
         let raw = inner
             .read_raft_meta()
             .await

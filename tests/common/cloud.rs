@@ -55,18 +55,11 @@ impl EmulatorEnv {
 }
 
 /// Probe for a running fake-gcs-server emulator.
-/// Returns `Skip` with a reason if `STORAGE_EMULATOR_HOST` is unset or
-/// if `ARESADB_SKIP_GCS_TESTS` is truthy (set by the start-emulators
-/// script when the XML PUT probe fails against the running container).
+/// Local runs may omit the endpoint. A configured endpoint must work.
 pub fn gcs_test_env() -> EmulatorProbe {
     if std::env::var("STORAGE_EMULATOR_HOST").is_err() {
         return EmulatorProbe::Skip(
             "STORAGE_EMULATOR_HOST not set — run ./scripts/start_emulators.sh and export vars",
-        );
-    }
-    if is_truthy("ARESADB_SKIP_GCS_TESTS") {
-        return EmulatorProbe::Skip(
-            "ARESADB_SKIP_GCS_TESTS is set — emulator does not support XML PUTs used by object_store 0.9",
         );
     }
     let bucket =
@@ -75,13 +68,6 @@ pub fn gcs_test_env() -> EmulatorProbe {
         bucket,
         prefix: format!("run-{}", Uuid::new_v4()),
     })
-}
-
-fn is_truthy(var: &str) -> bool {
-    matches!(
-        std::env::var(var).ok().as_deref(),
-        Some("1" | "true" | "TRUE" | "yes" | "YES")
-    )
 }
 
 /// Probe for a running MinIO (S3) emulator.
@@ -118,6 +104,10 @@ pub fn unwrap_or_skip(probe: EmulatorProbe) -> Option<EmulatorEnv> {
     match probe {
         EmulatorProbe::Ready(env) => Some(env),
         EmulatorProbe::Skip(reason) => {
+            assert!(
+                std::env::var_os("ARESADB_REQUIRE_EMULATORS").is_none(),
+                "required cloud emulator unavailable: {reason}"
+            );
             eprintln!("[aresadb::cloud-tests] skipping: {}", reason);
             None
         }

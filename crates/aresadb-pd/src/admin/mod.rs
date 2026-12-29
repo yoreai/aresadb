@@ -23,6 +23,14 @@
 // Generated protobuf types don't come with doc comments; suppress
 // the crate-wide `missing_docs` lint just for the pb module.
 #[allow(missing_docs)]
+// Clippy started checking async results in 1.98 (rust-clippy#17130).
+#[rustversion::attr(
+    since(1.98),
+    expect(
+        clippy::result_large_err,
+        reason = "Tonic 0.11 generates RPCs returning Status by value"
+    )
+)]
 pub mod pb {
     tonic::include_proto!("aresadb.pd.v1");
 }
