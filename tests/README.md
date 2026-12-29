@@ -29,7 +29,10 @@ Cloud tests exercise `src/storage/bucket.rs` and the tiered-storage cloud paths 
 ### Prereqs
 
 - Docker (or a compatible container runtime)
-- The first-time images are pulled; subsequent runs reuse them
+- Use BuildKit on Linux amd64 or arm64 (including Docker Desktop's Linux VM).
+  The first run pulls the base images and builds the MinIO test image from
+  checksum-pinned upstream MinIO and `mc` GitHub releases. Subsequent runs
+  reuse the images.
 
 ### Start emulators
 

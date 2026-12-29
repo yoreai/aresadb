@@ -10,6 +10,13 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Raft log and recovery helpers now box large OpenRaft errors. In the alpha
+  crates, `StateMachineStore::{open, load_persisted}` and
+  `PdRaftStateMachine::open` now return `Box<StorageError<NodeId>>` on
+  failure. OpenRaft trait signatures are unchanged.
+- Cloud integration builds MinIO and its setup client from checksum-pinned
+  upstream release binaries instead of pulling the unavailable Docker Hub
+  images. The emulator versions are unchanged.
 - The Rust quickstart now inserts the document it searches for instead of
   returning empty results. The runnable example doubles as a crate doctest
   and checks node lookup, SQL, vector and full-text results in a fresh

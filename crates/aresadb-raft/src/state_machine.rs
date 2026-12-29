@@ -141,7 +141,7 @@ impl StateMachineStore {
     /// once by [`StateMachineStore::open`]; callers constructing via
     /// [`StateMachineStore::new`] must invoke it themselves before
     /// handing the store to openraft if they care about recovery.
-    pub async fn load_persisted(&self) -> Result<(), StorageError<NodeId>> {
+    pub async fn load_persisted(&self) -> Result<(), Box<StorageError<NodeId>>> {
         let raw = self.data.get(SM_META_KEY).await.map_err(storage_err)?;
         let Some(raw) = raw else {
             return Ok(());
@@ -159,7 +159,9 @@ impl StateMachineStore {
     /// immediately rehydrates any persisted metadata. Prefer this
     /// over [`StateMachineStore::new`] unless you have a specific
     /// reason to split the two steps.
-    pub async fn open(data: Arc<dyn StorageBackend>) -> Result<Arc<Self>, StorageError<NodeId>> {
+    pub async fn open(
+        data: Arc<dyn StorageBackend>,
+    ) -> Result<Arc<Self>, Box<StorageError<NodeId>>> {
         let sm = Arc::new(Self::new_sync(data));
         sm.load_persisted().await?;
         Ok(sm)
@@ -430,6 +432,20 @@ mod tests {
             log_id: openraft::LogId::new(openraft::CommittedLeaderId::new(term, 0), index),
             payload: EntryPayload::Normal(cmd),
         }
+    }
+
+    #[tokio::test]
+    async fn open_preserves_corrupt_metadata_error() {
+        let (data, _) = setup();
+        let mut batch = WriteBatch::new();
+        batch.put(SM_META_KEY, Bytes::new());
+        data.write_batch(batch).await.unwrap();
+
+        let Err(err) = StateMachineStore::open(data).await else {
+            panic!("empty metadata should not decode");
+        };
+        assert!(matches!(*err, StorageError::IO { .. }));
+        assert!(err.to_string().contains("bincode"));
     }
 
     #[tokio::test]
