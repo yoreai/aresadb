@@ -6,7 +6,7 @@
 
 *Key-Value . Graph . SQL . Vector . Full-Text Search -- All in One Binary*
 
-[![Rust](https://img.shields.io/badge/rust-1.85+-orange.svg)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.90+-orange.svg)](https://www.rust-lang.org)
 [![Crates.io](https://img.shields.io/crates/v/aresadb.svg)](https://crates.io/crates/aresadb)
 [![PyPI](https://img.shields.io/pypi/v/aresadb.svg)](https://pypi.org/project/aresadb/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -33,11 +33,16 @@
 
 ## Install
 
-**Rust:**
+**Rust — stable embedded release** (`0.2.1`, declares Rust 1.85):
 ```bash
-cargo install aresadb
-# or: cargo add aresadb
+cargo install aresadb --version '=0.2.1'
+# Or, as a dependency in your project:
+cargo add 'aresadb@=0.2.1'
 ```
+
+**Rust — this checkout** (`2.0.0-alpha.2`, declares Rust 1.90):
+run the [embedded example](#as-a-rust-library) with Cargo. It uses the
+local source, not the installed CLI.
 
 **Python:**
 ```bash
@@ -53,10 +58,10 @@ docker run -it -v $(pwd)/data:/data ghcr.io/yoreai/aresadb
 
 ---
 
-## 30-Second Quickstart
+## CLI Quickstart
 
 ```bash
-# Create a database, insert data, query it
+# Start in a fresh directory. These commands leave the database in ./mydata.
 aresadb init ./mydata --name demo
 aresadb -d ./mydata insert user --props '{"name": "Alice", "age": 30}'
 aresadb -d ./mydata query "SELECT * FROM user WHERE age > 25"
@@ -104,28 +109,19 @@ aresadb -d ./mydata repl
 
 ### As a Rust Library
 
-```rust
-use aresadb::{Database, DistanceMetric};
+From the repository root, run [examples/quickstart.rs](examples/quickstart.rs).
+With the locked dependencies (including dev dependencies) cached:
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    let db = Database::create("./mydata", "myapp").await?;
-
-    let user = db.insert_node("user", serde_json::json!({
-        "name": "Alice", "email": "alice@example.com"
-    })).await?;
-
-    let users = db.get_all_by_type("user", Some(100)).await?;
-
-    let results = db.similarity_search(
-        &[1.0, 0.0, 0.0, 0.0],
-        "document", "embedding", 10,
-        DistanceMetric::Cosine,
-    ).await?;
-
-    Ok(())
-}
+```bash
+cargo run --locked --offline --example quickstart
 ```
+
+The example creates a temporary database, reads Alice back, runs the CLI
+example's SQL query, and inserts a document with `insert_with_embedding`.
+It checks that vector and full-text searches both find that document and
+prints `users=1, matches=1`. It leaves `./mydata` untouched.
+For a persistent database, use `Database::create` once on a new path and
+`Database::open` on subsequent runs.
 
 ### As a Python Library
 
@@ -310,7 +306,7 @@ Cloud storage (S3, GCS) is integration-tested on every CI run against local MinI
 
 ## Roadmap
 
-**v1 (embedded, single-node) — stable.** Core engine, SQL, vectors,
+**v0.2.1 (embedded, single-node) — stable.** Core engine, SQL, vectors,
 HNSW, secondary indexes, full-text/BM25, tiered cloud storage,
 batch insert APIs, filtered vector search, TCP wire protocol,
 Python client, Docker images, cloud-storage CI on emulators + real

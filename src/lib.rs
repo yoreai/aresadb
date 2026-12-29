@@ -48,32 +48,11 @@
 //!
 //! ## Quick Start
 //!
-//! ```rust,ignore
-//! use aresadb::{Database, QueryEngine, DistanceMetric};
+//! Run `cargo run --example quickstart` from the repository root.
+//! The example uses a temporary directory and synthetic data.
 //!
-//! #[tokio::main]
-//! async fn main() -> anyhow::Result<()> {
-//!     let db = Database::create("./mydata", "myapp").await?;
-//!
-//!     // Insert nodes
-//!     let user = db.insert_node("user", serde_json::json!({
-//!         "name": "Alice", "email": "alice@example.com"
-//!     })).await?;
-//!
-//!     // SQL queries
-//!     let engine = QueryEngine::new(db.clone());
-//!     let result = engine.execute_sql("SELECT * FROM user WHERE name = 'Alice'", None).await?;
-//!
-//!     // Vector search
-//!     let hits = db.similarity_search(&[1.0, 0.0, 0.0, 0.0],
-//!         "document", "embedding", 10, DistanceMetric::Cosine).await?;
-//!
-//!     // Full-text search
-//!     db.create_fulltext_index("article", "body").await?;
-//!     let fts = db.fulltext_search("article", "body", "Rust database", 5).await?;
-//!
-//!     Ok(())
-//! }
+//! ```rust
+#![doc = include_str!("../examples/quickstart.rs")]
 //! ```
 //!
 //! ## SQL Interface
