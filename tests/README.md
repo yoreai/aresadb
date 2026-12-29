@@ -68,15 +68,13 @@ cargo test --test cloud_gcs --test cloud_s3 --test cloud_tiered
 
 ### Note on the GCS emulator
 
-`object_store` 0.9 uses the GCS **XML** upload API, and current
-`fake-gcs-server` builds respond to that API with 404 in some cases.
-`start_emulators.sh` probes this at startup with a direct PUT; if it
-fails, the script sets `ARESADB_SKIP_GCS_TESTS=1` (via `GITHUB_ENV`
-when running in CI) and the GCS-write tests skip gracefully with a
-clear reason. The S3 suite and the S3 half of the tiered-storage
-tests are unaffected and run fully. The real-cloud smoke test
-(`tests/cloud_real.rs`) covers the actual GCS XML API end-to-end when
-you wire up secrets.
+`object_store` 0.9 uses the GCS XML API. `fake-gcs-server` 1.54 rejects
+plain PUTs with `invalid uploadType`. The test-only `gcs-xml` adapter
+selects the emulator's signed-URL upload handler and forwards the returned
+ETag and generation as headers. It does not sign requests or test IAM.
+The startup script requires a successful PUT, byte-for-byte GET and DELETE.
+The cloud CI job sets `ARESADB_REQUIRE_EMULATORS=1` so missing configuration
+fails the tests. Local `cargo test` without emulator endpoints still opts out.
 
 ## Running real-cloud smoke tests
 

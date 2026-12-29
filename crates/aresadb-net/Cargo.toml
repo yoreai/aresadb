@@ -25,6 +25,7 @@ futures.workspace = true
 openraft.workspace = true
 parking_lot.workspace = true
 prost.workspace = true
+rustversion = "1"
 serde.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

@@ -387,23 +387,20 @@ impl BucketStorage {
 
         // Try to list objects (just get first one to verify access)
         let mut stream = self.store.list(prefix.as_ref());
-        let _ = stream.next().await;
+        stream.next().await.transpose()?;
 
         Ok(())
     }
 }
 
-/// Normalize a fake-gcs-server endpoint so the `object_store` GCS client
-/// targets the `/storage/v1/` base URL it expects.
-///
-/// Accepts either `http://host:port` or `http://host:port/storage/v1/b`.
+/// object_store 0.9 appends /bucket/object itself (GCS XML API).
+/// Also accept endpoints copied from the emulator's JSON management API.
 fn normalize_gcs_emulator_url(endpoint: &str) -> String {
     let trimmed = endpoint.trim_end_matches('/');
-    if trimmed.contains("/storage/v1") {
-        trimmed.to_string()
-    } else {
-        format!("{}/storage/v1/b", trimmed)
-    }
+    trimmed
+        .strip_suffix("/storage/v1/b")
+        .unwrap_or(trimmed)
+        .to_string()
 }
 
 /// Build the minimal service-account JSON that the `object_store` GCS
@@ -423,22 +420,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn normalize_appends_storage_v1_when_missing() {
+    fn normalize_uses_xml_root() {
         assert_eq!(
             normalize_gcs_emulator_url("http://localhost:4443"),
-            "http://localhost:4443/storage/v1/b"
+            "http://localhost:4443"
         );
         assert_eq!(
             normalize_gcs_emulator_url("http://localhost:4443/"),
-            "http://localhost:4443/storage/v1/b"
+            "http://localhost:4443"
         );
     }
 
     #[test]
-    fn normalize_keeps_storage_v1_when_present() {
+    fn normalize_strips_json_api_suffix() {
         assert_eq!(
             normalize_gcs_emulator_url("http://localhost:4443/storage/v1/b"),
-            "http://localhost:4443/storage/v1/b"
+            "http://localhost:4443"
         );
     }
 

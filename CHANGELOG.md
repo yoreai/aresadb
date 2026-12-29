@@ -10,6 +10,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- Cloud CI now requires both emulators. GCS uses the XML endpoint, checks
+  listing errors and adapts `fake-gcs-server` uploads instead of skipping
+  ten GCS tests on an HTTP 400. Local runs without endpoints still opt out.
+- Clippy 1.98+ expects Tonic 0.11's by-value `Status` only on the generated
+  Raft and PD modules. Removing the lint trigger will fail strict linting
+  until the expectations are removed.
 - Raft log and recovery helpers now box large OpenRaft errors. In the alpha
   crates, `StateMachineStore::{open, load_persisted}` and
   `PdRaftStateMachine::open` now return `Box<StorageError<NodeId>>` on

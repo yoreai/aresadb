@@ -195,8 +195,7 @@ async fn test_s3_single_object_ops() {
 /// 4.7 — Non-existent bucket yields a clear error on first operation.
 #[tokio::test]
 async fn test_s3_missing_bucket() {
-    if std::env::var("AWS_ENDPOINT_URL").is_err() {
-        eprintln!("[skip] AWS_ENDPOINT_URL not set");
+    if unwrap_or_skip(s3_test_env()).is_none() {
         return;
     }
     let bucket = BucketStorage::connect("s3://this-bucket-really-does-not-exist-xyz123/foo")

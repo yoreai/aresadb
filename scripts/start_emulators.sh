@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "[aresadb] Starting cloud emulators (MinIO + fake-gcs-server)..."
-docker compose -f docker-compose.test.yml up -d minio fake-gcs
+docker compose -f docker-compose.test.yml up -d minio fake-gcs gcs-xml
 
 # Wait for both services to report healthy
 echo "[aresadb] Waiting for emulators to become healthy..."
@@ -36,7 +36,7 @@ echo "[aresadb] Verifying buckets..."
 
 minio_bucket_check=$(curl -s -o /dev/null -w '%{http_code}' \
   "http://localhost:9000/aresadb-tests/?list-type=2" || true)
-gcs_bucket_check=$(curl -s -o /dev/null -w '%{http_code}' \
+gcs_bucket_check=$(curl -s --retry 4 --retry-connrefused -o /dev/null -w '%{http_code}' \
   "http://localhost:4443/storage/v1/b/aresadb-tests" || true)
 if [ "$minio_bucket_check" != "200" ]; then
   echo "[aresadb] ERROR: MinIO bucket 'aresadb-tests' not reachable (HTTP $minio_bucket_check)" >&2
@@ -51,21 +51,19 @@ fi
 # using the XML API path that object_store uses? Some older fake-gcs
 # builds returned 404 here, which cascaded into cryptic test failures.
 echo "[aresadb] Probing fake-gcs XML PUT..."
-probe_key="_aresadb_probe.txt"
+probe_key="_aresadb_probe_$$.txt"
 put_status=$(curl -s -o /dev/null -w '%{http_code}' -X PUT \
   --data 'probe' \
   "http://localhost:4443/aresadb-tests/${probe_key}" || true)
-get_status=$(curl -s -o /dev/null -w '%{http_code}' \
-  "http://localhost:4443/aresadb-tests/${probe_key}" || true)
-echo "[aresadb]   XML PUT: ${put_status}, GET: ${get_status}"
-if [ "$put_status" != "200" ] && [ "$put_status" != "201" ]; then
-  echo "[aresadb] WARNING: fake-gcs-server XML PUT returned ${put_status} (expected 200/201)." >&2
-  echo "[aresadb] GCS integration tests will be skipped; S3 tests will still run." >&2
-  # When running inside GitHub Actions, propagate the skip to the test job
-  if [ -n "${GITHUB_ENV:-}" ]; then
-    echo "ARESADB_SKIP_GCS_TESTS=1" >> "$GITHUB_ENV"
-  fi
+if [[ "$put_status" != 200 && "$put_status" != 201 ]]; then
+  echo "[aresadb] ERROR: GCS XML PUT failed (HTTP $put_status)" >&2
+  exit 1
 fi
+if [[ "$(curl -fsS "http://localhost:4443/aresadb-tests/${probe_key}")" != probe ]]; then
+  echo "[aresadb] ERROR: GCS XML GET did not return the uploaded data" >&2
+  exit 1
+fi
+curl -fsS -X DELETE "http://localhost:4443/aresadb-tests/${probe_key}" -o /dev/null
 
 echo "[aresadb] Buckets OK."
 

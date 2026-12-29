@@ -102,6 +102,24 @@ async fn test_gcs_sync_bidirectional() {
         .await
         .unwrap();
 
+    // fake-gcs-server truncates XML list timestamps to whole seconds.
+    // Use that same precision for the source fixture so subsecond mtimes
+    // don't make unchanged files appear newer than their uploads.
+    for entry in std::fs::read_dir(src_dir.path().join(".aresadb")).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_file() {
+            let modified = entry.metadata().unwrap().modified().unwrap();
+            let seconds = modified
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_secs();
+            std::fs::File::open(entry.path())
+                .unwrap()
+                .set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(seconds))
+                .unwrap();
+        }
+    }
+
     let url = env.gs_url("sync");
     let stats = db.sync_with_bucket(&url).await.expect("first sync");
     assert!(stats.uploaded > 0, "fresh sync should upload files");
@@ -205,8 +223,7 @@ async fn test_gcs_single_object_ops() {
 /// is validated lazily on first request.)
 #[tokio::test]
 async fn test_gcs_missing_bucket() {
-    if std::env::var("STORAGE_EMULATOR_HOST").is_err() {
-        eprintln!("[skip] STORAGE_EMULATOR_HOST not set");
+    if unwrap_or_skip(gcs_test_env()).is_none() {
         return;
     }
     let bucket = BucketStorage::connect("gs://this-bucket-really-does-not-exist-xyz123/foo")

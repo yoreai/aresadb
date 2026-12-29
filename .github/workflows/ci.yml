@@ -79,6 +79,7 @@ jobs:
     name: Cloud Integration (MinIO + fake-gcs-server)
     runs-on: ubuntu-latest
     env:
+      ARESADB_REQUIRE_EMULATORS: "1"
       AWS_ENDPOINT_URL: http://localhost:9000
       AWS_ACCESS_KEY_ID: aresadb-test
       AWS_SECRET_ACCESS_KEY: aresadb-test-secret
@@ -108,7 +109,7 @@ jobs:
         if: failure()
         run: |
           echo "===== fake-gcs-server logs ====="
-          docker compose -f docker-compose.test.yml logs fake-gcs | tail -200 || true
+          docker compose -f docker-compose.test.yml logs fake-gcs gcs-xml | tail -200 || true
           echo "===== minio logs ====="
           docker compose -f docker-compose.test.yml logs minio | tail -200 || true
 

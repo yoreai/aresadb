@@ -18,6 +18,14 @@ pub mod client;
 pub mod codec;
 pub mod server;
 
+// Clippy started checking async results in 1.98 (rust-clippy#17130).
+#[rustversion::attr(
+    since(1.98),
+    expect(
+        clippy::result_large_err,
+        reason = "Tonic 0.11 generates RPCs returning Status by value"
+    )
+)]
 pub mod pb {
     //! Generated from `proto/raft.proto`. The module name matches the
     //! protobuf `package` declaration.
